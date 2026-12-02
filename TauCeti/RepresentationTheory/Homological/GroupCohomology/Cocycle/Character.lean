@@ -5,7 +5,7 @@ Authors: The Tau Ceti contributors
 -/
 module
 
-public import TauCeti.RepresentationTheory.Homological.GroupCohomology.Cocycle.GroupAlgebra
+public import TauCeti.RepresentationTheory.GroupAlgebra.TieIdeal
 public import TauCeti.RepresentationTheory.Homological.GroupCohomology.Cocycle.Ribet
 
 /-!
@@ -15,15 +15,18 @@ A character cocycle is a scalar Ribet cocycle with one additional constraint: if
 `γ`, its value at `a` is invariant under the character action. This is a condition on individual
 cocycles; in a length argument it can be imposed on every member of a chosen submodule.
 
-If the character is trivial at `γ`, the group algebra relation coming from the normalizer has
-cocycle value `(χ(g) - 1) • (r • c(γ) + c(a))` at a left multiple by `g - 1`. In particular,
-cocycles satisfying these relations satisfy the conditional constraint. The intended coefficient
-module is often a cyclic quotient of the base ring, but neither the formula nor the implication
-requires cyclicity.
+The linear extension of a scalar cocycle on a left multiple of the tied normalizer is computed
+by `TauCeti.constr_mul_tiedNormalizer_of_cocycle`. Vanishing on multiples by the augmentation
+ideal gives conditional invariance if the scalar `1 - r * (χ γ - 1)` acts injectively on the
+coefficient module, in particular if the character is trivial at `γ`. The intended coefficient
+module is often a cyclic quotient of the base ring, but neither result requires cyclicity.
 
-The condition and the use of normalizer relations follow `New.Selmer.IsCharacterCocycle` and
-`New.Selmer.nonempty_characterRows` in `New/Congruences/FirstOrder/FittingBlock.lean` and
-`New/Congruences/FirstOrder/RibetMatrices.lean` of [grh-lean](https://github.com/lsernau/grh-lean),
+## Provenance
+
+The condition follows `New.Selmer.IsCharacterCocycle` in `FittingBlock.lean`. The relation and its
+use follow `New.Selmer.tiedNormaliser`, `New.Selmer.isCharacterCocycle_of_tiedRows` and
+`New.Selmer.nonempty_characterRows` in `RibetMatrices.lean`, both files under
+`grh/src/New/Congruences/FirstOrder/` in [grh-lean](https://github.com/lsernau/grh-lean) (Apache 2.0, Copyright 2026 Anthropic, PBC),
 revision `72fead102f663d5c7a407964a13dc0cf9d977207`.
 -/
 
@@ -43,6 +46,7 @@ def IsRibetCharacterCocycle (z : G → M) (χ : G →* O) (T : Set G) (γ a : G)
   c ∈ ribetCocycles O V z (χ : G → O) T ∧ (c γ = 0 → ∀ g, (χ g - 1) • c a = 0)
 
 /-- The Ribet condition and the conditional invariance characterize character cocycles. -/
+@[simp]
 theorem isRibetCharacterCocycle_iff {z : G → M} {χ : G →* O} {T : Set G} {γ a : G} {c : G → V} :
     IsRibetCharacterCocycle z χ T γ a c ↔
       c ∈ ribetCocycles O V z (χ : G → O) T ∧ (c γ = 0 → ∀ g, (χ g - 1) • c a = 0) :=
@@ -60,41 +64,37 @@ theorem IsRibetCharacterCocycle.sub_one_smul_eq_zero (hc : IsRibetCharacterCocyc
     (hγ : c γ = 0) (g : G) : (χ g - 1) • c a = 0 :=
   (isRibetCharacterCocycle_iff.mp hc).2 hγ g
 
-/-- The linear extension of a scalar cocycle evaluates the normalizer relation at `g` by
-multiplying the indicated combination of its values at `γ` and `a` by `χ(g) - 1`. -/
-theorem constr_mul_normalizer_of_cocycle {χ : G →* O} {c : G → V}
-    (hc : ∀ g h, c (g * h) = c g + χ g • c h) (γ a g : G) (r : O) :
-    let n : O[G] := r • (of O G γ - 1)
-    (basis G O).constr O c ((of O G g - 1) * (n + (1 - n) * (of O G a - 1))) =
-      (χ g - 1) • (r • c γ + (1 - r * (χ γ - 1)) • c a) := by
-  intro n
-  let D := (basis G O).constr O c
-  have hD (g : G) : D (of O G g) = c g := by
-    rw [of_apply, ← basis_apply, Module.Basis.constr_basis]
+/-- On a left multiple of the tied normalizer, the linear extension of a scalar cocycle evaluates
+its normalizer value scaled by the lifted character of the multiplier. -/
+theorem constr_mul_tiedNormalizer_of_cocycle {χ : G →* O} {c : G → V}
+    (hc : ∀ g h, c (g * h) = c g + χ g • c h) (γ a : G) (r : O) (x : O[G]) :
+    (basis G O).constr O c (x * tiedNormalizer γ a r) =
+      lift O O G χ x • (r • c γ + (1 - r * (χ γ - 1)) • c a) := by
   have hzero : c 1 = 0 := by simpa using hc 1 1
-  have hD₁ : D 1 = 0 := by simpa only [map_one, hzero] using hD (1 : G)
-  have haug (g : G) : augmentation O G (of O G g - 1) = 0 := by simp [of_apply]
-  have hDn : D n = r • c γ := by simp only [n, map_smul, map_sub, hD, hD₁, sub_zero]
-  have hχn : lift O O G χ n = r * (χ γ - 1) := by simp [n]
-  have htail : D ((1 - n) * (of O G a - 1)) = (1 - r * (χ γ - 1)) • c a := by
-    rw [constr_mul_of_cocycle χ hc]
-    simp only [haug, zero_smul, zero_add, map_sub, map_one, hχn]
-    rw [hD a, hD₁, sub_zero]
-  have haug' : augmentation O G (n + (1 - n) * (of O G a - 1)) = 0 := by
-    simp [n]
-  rw [constr_mul_of_cocycle χ hc, haug', zero_smul, zero_add, map_sub, lift_of, map_one]
-  exact congrArg ((χ g - 1) • ·) ((D.map_add _ _).trans (by rw [hDn, htail]))
+  have hsub (g : G) : (basis G O).constr O c (single g 1 - 1) = c g := by
+    simp only [map_sub, MonoidAlgebra.one_def, ← basis_apply, Module.Basis.constr_basis,
+      hzero, sub_zero]
+  rw [x.constr_mul_of_cocycle _ χ hc, augmentation_tiedNormalizer, zero_smul, zero_add]
+  congr 1
+  rw [tiedNormalizer_def, map_add, map_smul, constr_mul_of_cocycle _ _ χ hc]
+  simp [hsub]
 
-/-- A Ribet cocycle killed by all the normalizer relations satisfies the conditional
-invariance required of a character cocycle. -/
-theorem isRibetCharacterCocycle_of_normalizer
-    (hc : c ∈ ribetCocycles O V z (χ : G → O) T) (hγ : χ γ = 1) (r : O)
-    (h : let n : O[G] := r • (of O G γ - 1)
-      ∀ g, (basis G O).constr O c ((of O G g - 1) * (n + (1 - n) * (of O G a - 1))) = 0) :
+/-- A Ribet cocycle that vanishes on the augmentation-ideal multiples of the tied normalizer
+is a character cocycle if `1 - r * (χ γ - 1)` acts injectively on its coefficient module.
+This holds in particular when `χ γ = 1`. -/
+theorem isRibetCharacterCocycle_of_normalizer {r : O}
+    (hc : c ∈ ribetCocycles O V z (χ : G → O) T) (hreg : IsSMulRegular V (1 - r * (χ γ - 1)))
+    (h : ∀ x ∈ RingHom.ker (augmentation O G),
+      (basis G O).constr O c (x * tiedNormalizer γ a r) = 0) :
     IsRibetCharacterCocycle z χ T γ a c := by
   refine isRibetCharacterCocycle_iff.mpr ⟨hc, fun hcγ g ↦ ?_⟩
-  simpa [hcγ, hγ] using
-    (constr_mul_normalizer_of_cocycle (apply_mul_of_mem_ribetCocycles hc) γ a g r).symm.trans
-      (h g)
+  have hg : of O G g - 1 ∈ RingHom.ker (augmentation O G) := by
+    simp [RingHom.mem_ker, of_apply]
+  apply hreg
+  simp only [smul_zero]
+  rw [smul_comm]
+  simpa [hcγ] using
+    (constr_mul_tiedNormalizer_of_cocycle (apply_mul_of_mem_ribetCocycles hc) γ a r
+      (of O G g - 1)).symm.trans (h _ hg)
 
 end TauCeti

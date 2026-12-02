@@ -39,6 +39,8 @@ in `TauCeti.Algebra.MonoidAlgebra.Exactness`.
   `|G| • c` is the constant combination `∑ g, single g c`; for `c = 1` this is the norm.
 * `MonoidAlgebra.lift_one_apply`: lifting the trivial character is the augmentation followed by
   `algebraMap`.
+* `MonoidAlgebra.constr_mul_of_cocycle`: the linear extension of a scalar cocycle satisfies
+  a product rule using the augmentation on the right and the character on the left.
 * `TauCeti.augmentation_subgroupCharSum`: the augmentation of the character sum
   `∑_{h ∈ H} χ(h) h` is `∑_{h ∈ H} χ(h)`, so that of the norm element of `H` is its order.
 
@@ -168,6 +170,34 @@ theorem lift_one_apply {R : Type u} [CommSemiring R] {A : Type w} [Semiring A] [
   | zero => simp
   | add x y hx hy => simp [hx, hy]
   | single k r => simp [lift_single, Algebra.smul_def]
+
+/-- The linear extension of a scalar cocycle satisfies a product rule with the augmentation on the
+right and the lifted character on the left. -/
+theorem constr_mul_of_cocycle {R G V : Type*} [CommSemiring R] [Monoid G] [AddCommMonoid V]
+    [Module R V] (x y : MonoidAlgebra R G) (χ : G →* R) {c : G → V}
+    (hc : ∀ g h, c (g * h) = c g + χ g • c h) :
+    (basis G R).constr R c (x * y) =
+      augmentation R G y • (basis G R).constr R c x +
+        lift R R G χ x • (basis G R).constr R c y := by
+  induction x using MonoidAlgebra.induction_on with
+  | of g =>
+    induction y using MonoidAlgebra.induction_on with
+    | of h =>
+      have haug : augmentation R G (of R G h) = 1 := by simp [of_apply]
+      rw [← map_mul, lift_of, haug, one_smul]
+      simpa only [of_apply, ← basis_apply, Module.Basis.constr_basis] using hc g h
+    | add x y hx hy =>
+      simp only [mul_add, map_add, add_smul, smul_add, hx, hy]
+      ac_rfl
+    | smul r y hy =>
+      simp only [mul_smul_comm, map_smul, augmentation_smul, hy,
+        smul_add, mul_smul, smul_comm (lift R R G χ (of R G g)) r]
+  | add x y hx hy =>
+    simp only [add_mul, map_add, add_smul, smul_add, hx, hy]
+    abel
+  | smul r x hx =>
+    simp only [smul_mul_assoc, map_smul, hx, smul_add, mul_smul,
+      smul_comm (augmentation R G y) r, smul_eq_mul]
 
 end MonoidAlgebra
 
